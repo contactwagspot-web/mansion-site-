@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mansion scroll tour</title>
+<meta name="claude:search" content="A cinematic scroll-through website template for a luxury real estate mansion. Scrolling plays a walkthrough video frame by frame while room captions change, followed by property details, a room gallery, FAQs, an enquiry form and a floating WhatsApp button. Load your own video from the phone or try the built-in demo. Similar to Apple-style scroll-driven product pages.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;0,6..96,600;1,6..96,400&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Plan: dark teal night, sand text, one brass accent. Layout: full-bleed sticky stage, then calm left-aligned sections. */
+:root{
+  --ink:#0b1618; --ink-2:#112226; --ink-3:#183036;
+  --sand:#efe7d6; --mute:#a7b3ae; --line:rgba(239,231,214,.14);
+  --brass:#c9a35f; --brass-ink:#1a1405;
+  --display:"Bodoni Moda",Georgia,"Times New Roman",serif;
+  --body:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:auto;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--ink);color:var(--sand);font-family:var(--body);font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
+body.locked{overflow:hidden;height:100svh}
+h1,h2,h3{font-family:var(--display);font-weight:400;line-height:1.08;margin:0;text-wrap:balance}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--brass);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body class="locked">
+
+<!-- GATE: shown until frames are ready -->
+<style>
+.gate{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:24px 20px calc(24px + env(safe-area-inset-bottom));background:radial-gradient(120% 90% at 20% 0%,var(--ink-3),var(--ink) 60%)}
+.gate.off{display:none}
+.gate-in{width:100%;max-width:520px}
+.eyebrow{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--brass);font-weight:600}
+.gate h1{font-size:clamp(2.4rem,10vw,3.8rem);margin:14px 0 12px}
+.gate p{color:var(--mute);margin:0 0 22px;max-width:46ch}
+.btns{display:flex;flex-direction:column;gap:10px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 22px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--sand);font:600 15px var(--body);cursor:pointer;text-decoration:none}
+.btn.main{background:var(--brass);border-color:var(--brass);color:var(--brass-ink)}
+.btn:active{transform:scale(.98)}
+.gate input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.bar{height:3px;border-radius:3px;background:var(--line);overflow:hidden;margin:18px 0 8px}
+.bar i{display:block;height:100%;width:0;background:var(--brass);transition:width .15s linear}
+.status{font-size:13px;color:var(--mute);min-height:1.4em}
+.status.err{color:#e8a08a}
+.note{margin-top:26px;font-size:12.5px;color:var(--mute);border-top:1px solid var(--line);padding-top:14px}
+.hide{display:none!important}
+</style>
+<div class="gate" id="gate">
+  <div class="gate-in">
+    <div class="eyebrow">Scroll tour template</div>
+    <h1>Walk through the mansion by scrolling.</h1>
+    <p id="gateText">Pick your walkthrough video from your phone. The page turns it into frames, so every scroll moves the camera. Nothing is uploaded anywhere.</p>
+    <div class="btns" id="gateBtns">
+      <label class="btn main" for="vidFile">Choose walkthrough video</label>
+      <input type="file" id="vidFile" accept="video/*">
+      <button class="btn" type="button" id="demoBtn">Try the demo walkthrough</button>
+      <button class="btn main hide" type="button" id="enterBtn">Enter the tour</button>
+    </div>
+    <div id="loadBox" class="hide">
+      <div class="bar"><i id="barFill"></i></div>
+    </div>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+    <div class="note">All names, prices and text on this page are sample content. Replace them in the CONFIG block at the top of the script.</div>
+  </div>
+</div>
+
+<!-- TOP BAR -->
+<style>
+.top{position:fixed;top:0;left:0;right:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 18px 12px;pointer-events:none}
+.top>*{pointer-events:auto}
+.brand{font-family:var(--display);font-size:19px;letter-spacing:.02em;text-decoration:none;text-shadow:0 1px 12px rgba(0,0,0,.5)}
+.pill{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:999px;background:rgba(11,22,24,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);font-size:13px;font-weight:600;text-decoration:none}
+.prog{position:fixed;top:0;left:0;height:2px;width:100%;transform-origin:0 50%;transform:scaleX(0);background:var(--brass);z-index:40}
+</style>
+<div class="prog" id="prog"></div>
+<header class="top">
+  <a class="brand" href="#top" id="brandName">The Meridian Residence</a>
+  <a class="pill" id="waTop" href="#" aria-label="Chat on WhatsApp">WhatsApp</a>
+</header>
+
+<!-- TOUR -->
+<style>
+.tour{position:relative;height:calc((var(--len,7) + 1) * 100svh)}
+.stage{position:sticky;top:0;height:100svh;overflow:hidden;background:var(--ink)}
+#stage{position:absolute;inset:0;width:100%;height:100%;display:block}
+.scrim{position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top,rgba(11,22,24,.88) 0%,rgba(11,22,24,.35) 38%,rgba(11,22,24,0) 62%),linear-gradient(to bottom,rgba(11,22,24,.55),rgba(11,22,24,0) 22%)}
+.caps{position:absolute;left:0;right:0;bottom:0;padding:0 20px calc(34px + env(safe-area-inset-bottom));pointer-events:none}
+.cap{position:absolute;left:20px;right:70px;bottom:calc(34px + env(safe-area-inset-bottom));opacity:0;transform:translateY(18px);transition:opacity .55s ease,transform .55s ease}
+.cap.on{opacity:1;transform:none}
+.cap .num{font-size:12px;letter-spacing:.2em;color:var(--brass);font-weight:600;font-variant-numeric:tabular-nums}
+.cap h2{font-size:clamp(2.3rem,9.5vw,5.6rem);margin:8px 0 10px;max-width:14ch}
+.cap p{margin:0;max-width:40ch;color:rgba(239,231,214,.86);font-size:clamp(15px,3.8vw,18px)}
+.rail{position:absolute;right:14px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:4px;z-index:5}
+.rail button{width:28px;height:28px;border:0;background:none;cursor:pointer;display:grid;place-items:center;padding:0}
+.rail button::after{content:"";width:7px;height:7px;border-radius:50%;background:rgba(239,231,214,.4);transition:all .3s}
+.rail button.on::after{background:var(--brass);transform:scale(1.7)}
+.cue{position:absolute;left:50%;top:calc(76px + env(safe-area-inset-top));transform:translateX(-50%);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--sand);opacity:.85;transition:opacity .4s;display:flex;flex-direction:column;align-items:center;gap:8px}
+.cue::after{content:"";width:1px;height:28px;background:linear-gradient(var(--sand),transparent);animation:drip 1.8s ease-in-out infinite}
+.cue.gone{opacity:0}
+@keyframes drip{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
+@media (min-width:820px){.caps,.cap{left:6vw}.cap{right:auto;bottom:9vh}.rail{right:28px}}
+</style>
+<main id="top">
+<section class="tour" id="tour" aria-label="Walkthrough">
+  <div class="stage">
+    <canvas id="stage" aria-label="Walkthrough video of the mansion, driven by scrolling" role="img"></canvas>
+    <div class="scrim"></div>
+    <div class="cue" id="cue">Scroll</div>
+    <div class="caps" id="caps"></div>
+    <nav class="rail" id="rail" aria-label="Rooms"></nav>
+  </div>
+</section>
+
+<!-- DETAILS -->
+<style>
+.sec{padding:84px 20px;max-width:1120px;margin:0 auto}
+.sec h2{font-size:clamp(2rem,7vw,3.4rem);margin:10px 0 18px;max-width:18ch}
+.lede{color:var(--mute);max-width:56ch;margin:0 0 36px}
+.sample{display:inline-block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);border:1px dashed var(--line);border-radius:999px;padding:3px 10px;margin-bottom:14px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.stat{background:var(--ink);padding:22px 18px}
+.stat b{display:block;font-family:var(--display);font-weight:400;font-size:clamp(1.8rem,6vw,2.6rem);color:var(--sand);font-variant-numeric:tabular-nums;line-height:1.1}
+.stat span{font-size:13px;color:var(--mute)}
+@media (min-width:820px){.stats{grid-template-columns:repeat(3,1fr)}.sec{padding:120px 6vw}}
+.wrap{background:var(--ink)}
+.alt{background:var(--ink-2)}
+.hl{list-style:none;margin:0;padding:0;display:grid;gap:0;border-top:1px solid var(--line)}
+.hl li{display:grid;grid-template-columns:44px 1fr;gap:6px 12px;padding:20px 0;border-bottom:1px solid var(--line)}
+.hl li i{font-style:normal;font-family:var(--display);color:var(--brass);font-size:20px;grid-row:span 2}
+.hl strong{font-weight:600}
+.hl span{color:var(--mute);font-size:15px}
+@media (min-width:820px){.hl{grid-template-columns:1fr 1fr;column-gap:56px}}
+</style>
+<div class="wrap">
+<section class="sec" id="details">
+  <span class="sample">Sample content, replace</span>
+  <div class="eyebrow">The residence</div>
+  <h2>Built around light, space and privacy.</h2>
+  <p class="lede">Write two or three lines about the property here: who built it, what makes it different, and what the buyer gets that no other listing offers.</p>
+  <div class="stats" id="stats"></div>
+</section>
+</div>
+
+<!-- ROOMS GALLERY -->
+<style>
+.rooms{display:grid;gap:14px}
+.room{position:relative;border:0;padding:0;border-radius:16px;overflow:hidden;background:var(--ink-3);cursor:pointer;aspect-ratio:4/3;text-align:left;color:var(--sand);font:inherit}
+.room canvas{position:absolute;inset:0;width:100%;height:100%;display:block;transition:transform .8s ease}
+.room:hover canvas{transform:scale(1.04)}
+.room::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(11,22,24,.85),rgba(11,22,24,0) 55%)}
+.room span{position:absolute;left:16px;bottom:14px;z-index:2;font-family:var(--display);font-size:1.4rem}
+.room small{position:absolute;right:14px;top:12px;z-index:2;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--brass);font-weight:600}
+@media (min-width:700px){.rooms{grid-template-columns:repeat(3,1fr)}}
+</style>
+<section class="sec" id="roomsSec">
+  <div class="eyebrow">Room by room</div>
+  <h2>Every space, one tap away.</h2>
+  <p class="lede">Tap a room to jump back into the walkthrough at that moment.</p>
+  <div class="rooms" id="rooms"></div>
+</section>
+
+<!-- HIGHLIGHTS -->
+<div class="alt">
+<section class="sec" id="highlights">
+  <div class="eyebrow">Highlights</div>
+  <h2>What you are buying.</h2>
+  <ul class="hl">
+    <li><i>01</i><strong>Double-height foyer</strong><span>Replace with a real feature, one short line each.</span></li>
+    <li><i>02</i><strong>Private home theatre</strong><span>Replace with a real feature, one short line each.</span></li>
+    <li><i>03</i><strong>Four-car garage with EV charging</strong><span>Replace with a real feature, one short line each.</span></li>
+    <li><i>04</i><strong>Landscaped gardens and pool</strong><span>Replace with a real feature, one short line each.</span></li>
+    <li><i>05</i><strong>Smart home and 24x7 security</strong><span>Replace with a real feature, one short line each.</span></li>
+    <li><i>06</i><strong>Clear title, ready documents</strong><span>Replace with a real feature, one short line each.</span></li>
+  </ul>
+</section>
+</div>
+
+<!-- FAQ -->
+<style>
+.faq{border-top:1px solid var(--line);max-width:760px}
+.faq details{border-bottom:1px solid var(--line)}
+.faq summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 0;font-weight:600;font-size:17px;min-height:56px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";font-family:var(--display);font-size:26px;color:var(--brass);transition:transform .3s;flex:none}
+.faq details[open] summary::after{transform:rotate(45deg)}
+.faq p{margin:0 0 22px;color:var(--mute);max-width:60ch}
+</style>
+<section class="sec" id="faq">
+  <div class="eyebrow">FAQ</div>
+  <h2>Questions buyers ask first.</h2>
+  <div class="faq">
+    <details open><summary>Can I visit the property before deciding?</summary><p>Yes. Send a message on WhatsApp with your preferred day and we will confirm a private visit. Replace this answer with your real visit policy.</p></details>
+    <details><summary>Is the title clear and are documents ready?</summary><p>Add your answer here: title status, approvals, registration details and which documents the buyer can see before booking.</p></details>
+    <details><summary>Do you help with home loans?</summary><p>Add your answer here: partner banks, typical processing time and what the buyer should keep ready.</p></details>
+    <details><summary>When can I move in?</summary><p>Add your answer here: possession date, snagging process and what is included at handover.</p></details>
+    <details><summary>Is the furniture and interior included?</summary><p>Add your answer here: what stays, what is optional, and any interior packages available.</p></details>
+  </div>
+</section>
+
+<!-- ENQUIRY -->
+<style>
+.enq{display:grid;gap:36px}
+.form{display:grid;gap:14px;max-width:520px}
+.field{display:grid;gap:6px}
+.field label{font-size:13px;color:var(--mute);font-weight:600}
+.field input,.field select,.field textarea{width:100%;min-height:52px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--ink-2);color:var(--sand);font:500 16px var(--body)}
+.field textarea{min-height:96px;resize:vertical}
+.field input::placeholder,.field textarea::placeholder{color:rgba(167,179,174,.6)}
+.contact{color:var(--mute);display:grid;gap:6px;align-content:start}
+.contact b{color:var(--sand);font-family:var(--display);font-weight:400;font-size:1.6rem}
+@media (min-width:820px){.enq{grid-template-columns:1.1fr .9fr}}
+</style>
+<div class="alt">
+<section class="sec" id="enquire">
+  <div class="eyebrow">Book a private visit</div>
+  <h2>Tell us when you would like to walk through.</h2>
+  <div class="enq">
+    <form class="form" id="enqForm" autocomplete="on">
+      <div class="field"><label for="f-name">Your name</label><input id="f-name" name="name" type="text" placeholder="Full name" autocomplete="name"></div>
+      <div class="field"><label for="f-phone">Phone number</label><input id="f-phone" name="phone" type="tel" placeholder="+91" autocomplete="tel"></div>
+      <div class="field"><label for="f-want">I would like to</label>
+        <select id="f-want" name="want"><option>Book a private visit</option><option>Get the price list</option><option>Get the floor plan</option><option>Ask a question</option></select></div>
+      <div class="field"><label for="f-msg">Message (optional)</label><textarea id="f-msg" name="msg" placeholder="Preferred day, budget, questions"></textarea></div>
+      <a class="btn main" id="waSend" href="#">Send on WhatsApp</a>
+    </form>
+    <div class="contact">
+      <span class="sample" style="width:max-content">Sample content, replace</span>
+      <b>Meridian Estates</b>
+      <span>Kakkanad, Kochi, Kerala</span>
+      <span>Open daily, 9 am to 7 pm</span>
+      <span id="phoneShow"></span>
+    </div>
+  </div>
+</section>
+</div>
+
+<style>
+footer{padding:28px 20px calc(110px + env(safe-area-inset-bottom));text-align:center;font-size:12.5px;color:var(--mute);border-top:1px solid var(--line)}
+.wa{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:35;width:58px;height:58px;border-radius:50%;background:#25d366;color:#07351b;display:grid;place-items:center;box-shadow:0 8px 28px rgba(0,0,0,.45);text-decoration:none;transition:transform .2s}
+.wa:active{transform:scale(.94)}
+.wa svg{width:30px;height:30px}
+.wa.hidden{display:none}
+</style>
+<footer>Sample template. Images are for illustration and may be AI generated artist impressions.</footer>
+</main>
+
+<a class="wa hidden" id="waFloat" href="#" aria-label="Chat on WhatsApp">
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.33 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21c5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2Zm0 18.15c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24 4.54 0 8.24 3.7 8.24 8.24 0 4.55-3.7 8.24-8.24 8.24Zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.16.25-.64.81-.78.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.12-.14.16-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.4-.42-.56-.42h-.48c-.17 0-.43.06-.66.31-.22.25-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.14-1.18-.06-.1-.22-.16-.47-.28Z"/></svg>
+</a>
+
+<script>
+/* =====================================================================
+   CONFIG: edit this block only.
+   ===================================================================== */
+const CONFIG = {
+  // Production: put your video next to index.html and set VIDEO_SRC: "tour.mp4"
+  // Faster option: pre-made frames, e.g. FRAMES_PATH: "frames/f{n}.webp", FRAME_COUNT: 150
+  // ({n} becomes 0001, 0002 ...). Leave all blank to show the file picker.
+  VIDEO_SRC: "tour.mp4",
+  FRAMES_PATH: "",
+  FRAME_COUNT: 0,
+
+  BRAND: "The Meridian Residence",
+  WHATSAPP: "919999999999",            // country code + number, no + or spaces
+  WA_GREETING: "Hi, I saw the mansion walkthrough and would like to know more.",
+  PHONE_TEXT: "+91 99999 99999",
+
+  SCROLL_SCREENS: 7,                   // longer = slower, more cinematic tour
+  MAX_FRAMES: 240,                     // frames extracted from the video
+  JPEG_QUALITY: 0.85,
+
+  // "at" is the scroll position (0 to 1) where each caption appears.
+  STOPS: [
+    { at: 0.00, title: "The Meridian Residence", text: "Four acres of quiet in Kochi. Scroll to walk inside." },
+    { at: 0.17, title: "Grand entrance",         text: "A double-height foyer with natural light from above." },
+    { at: 0.36, title: "Living hall",            text: "Twenty-two feet of glass opening onto the garden." },
+    { at: 0.55, title: "Dining hall",            text: "Seats twelve. Opens directly to the open kitchen." },
+    { at: 0.74, title: "Master suite",           text: "Private terrace, walk-in wardrobe and a spa bath." },
+    { at: 0.90, title: "Garage and grounds",     text: "Four cars, EV charging and a landscaped drive." }
+  ],
+
+  STATS: [
+    ["9,800", "sq ft built-up"], ["5", "bedroom suites"], ["6", "bathrooms"],
+    ["4", "car garage"], ["1.2 acre", "landscaped plot"], ["₹ 6.8 Cr", "starting price"]
+  ]
+};
+
+/* =====================================================================
+   ENGINE
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const canvas = $("#stage"), ctx = canvas.getContext("2d");
+const tour = $("#tour");
+let frames = [], N = 0, cur = 0, tgt = 0, running = false, lastIdx = -1, ready = false;
+
+tour.style.setProperty("--len", CONFIG.SCROLL_SCREENS);
+$("#brandName").textContent = CONFIG.BRAND;
+
+/* ---- WhatsApp links ---- */
+function waLink(text) { return "https://wa.me/" + CONFIG.WHATSAPP + "?text=" + encodeURIComponent(text); }
+$("#waTop").href = waLink(CONFIG.WA_GREETING);
+$("#waFloat").href = waLink(CONFIG.WA_GREETING);
+$("#phoneShow").textContent = CONFIG.PHONE_TEXT;
+function updateSend() {
+  const n = $("#f-name").value.trim(), p = $("#f-phone").value.trim(), w = $("#f-want").value, m = $("#f-msg").value.trim();
+  let t = "Hi, I would like to: " + w + ".";
+  if (n) t += "\nName: " + n;
+  if (p) t += "\nPhone: " + p;
+  if (m) t += "\nMessage: " + m;
+  $("#waSend").href = waLink(t);
+}
+["f-name", "f-phone", "f-want", "f-msg"].forEach(id => { $("#" + id).addEventListener("input", updateSend); $("#" + id).addEventListener("change", updateSend); });
+$("#enqForm").addEventListener("submit", e => e.preventDefault());
+updateSend();
+
+/* ---- Stats ---- */
+$("#stats").innerHTML = CONFIG.STATS.map(s => `<div class="stat"><b>${s[0]}</b><span>${s[1]}</span></div>`).join("");
+
+/* ---- Captions + rail ---- */
+const caps = $("#caps"), rail = $("#rail");
+const pad = n => String(n).padStart(2, "0");
+CONFIG.STOPS.forEach((s, i) => {
+  const d = document.createElement("div");
+  d.className = "cap"; d.dataset.i = i;
+  d.innerHTML = `<div class="num">${pad(i + 1)} / ${pad(CONFIG.STOPS.length)}</div><h2></h2><p></p>`;
+  d.querySelector("h2").textContent = s.title;
+  d.querySelector("p").textContent = s.text;
+  caps.appendChild(d);
+  const b = document.createElement("button");
+  b.type = "button"; b.setAttribute("aria-label", s.title);
+  b.addEventListener("click", () => jumpTo(s.at + 0.001));
+  rail.appendChild(b);
+});
+const capEls = [...caps.children], dotEls = [...rail.children];
+function jumpTo(p) {
+  const total = tour.offsetHeight - innerHeight;
+  window.scrollTo({ top: tour.offsetTop + clamp(p, 0, 1) * total, behavior: "smooth" });
+}
+
+/* ---- Drawing ---- */
+function sizeCanvas() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  lastIdx = -1;
+}
+function cover(c, img, w, h) {
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  if (!iw || !ih) return;
+  const s = Math.max(w / iw, h / ih), dw = iw * s, dh = ih * s;
+  c.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+}
+function draw(i) {
+  if (i === lastIdx || !frames[i]) return;
+  cover(ctx, frames[i], canvas.clientWidth, canvas.clientHeight);
+  lastIdx = i;
+}
+function readProgress() {
+  const total = tour.offsetHeight - innerHeight;
+  return clamp(-tour.getBoundingClientRect().top / total, 0, 1);
+}
+function tick() {
+  cur += (tgt - cur) * 0.14;
+  if (Math.abs(tgt - cur) < 0.0003) cur = tgt;
+  draw(Math.round(cur * (N - 1)));
+  let k = 0;
+  CONFIG.STOPS.forEach((s, i) => { if (tgt >= s.at - 0.0001) k = i; });
+  capEls.forEach((e, i) => e.classList.toggle("on", i === k));
+  dotEls.forEach((e, i) => e.classList.toggle("on", i === k));
+  if (cur !== tgt) requestAnimationFrame(tick); else running = false;
+}
+function onScroll() {
+  if (!ready) return;
+  tgt = readProgress();
+  const ap = clamp((scrollY - tour.offsetTop) / (tour.offsetHeight - innerHeight), 0, 1);
+  $("#prog").style.transform = "scaleX(" + ap + ")";
+  $("#cue").classList.toggle("gone", scrollY > 40);
+  // WhatsApp float visible once past the first screen
+  $("#waFloat").classList.toggle("hidden", scrollY < innerHeight * 0.6);
+  if (!running) { running = true; requestAnimationFrame(tick); }
+}
+addEventListener("scroll", onScroll, { passive: true });
+addEventListener("resize", () => { if (ready) { sizeCanvas(); onScroll(); draw(Math.round(cur * (N - 1))); } });
+
+/* ---- Frame sources ---- */
+const canvasToBlob = (c, q) => new Promise(r => c.toBlob(r, "image/jpeg", q));
+async function pushCanvas(c) {
+  const blob = await canvasToBlob(c, CONFIG.JPEG_QUALITY);
+  const img = new Image();
+  img.src = URL.createObjectURL(blob);
+  try { await img.decode(); } catch (e) {}
+  frames.push(img);
+}
+function progress(p, msg) {
+  $("#barFill").style.width = Math.round(p * 100) + "%";
+  if (msg) $("#status").textContent = msg;
+}
+
+async function fromVideo(src) {
+  const v = document.createElement("video");
+  v.muted = true; v.playsInline = true; v.preload = "auto";
+  v.setAttribute("playsinline", ""); v.setAttribute("muted", "");
+  v.style.cssText = "position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none";
+  document.body.appendChild(v);
+  v.src = src;
+  await new Promise((res, rej) => {
+    const to = setTimeout(() => rej(new Error("The video took too long to load. Check tour.mp4 is next to index.html and try again.")), 30000);
+    v.onloadeddata = () => { clearTimeout(to); res(); };
+    v.onerror = () => { clearTimeout(to); rej(new Error("Could not load tour.mp4. Make sure it is uploaded next to index.html and saved as MP4 (H.264).")); };
+    v.load();
+  });
+  try { await v.play(); v.pause(); } catch (e) {}
+  const dur = v.duration;
+  if (!isFinite(dur) || dur < 0.5) throw new Error("The video looks empty or too short.");
+  const n = clamp(Math.round(dur * 18), 40, CONFIG.MAX_FRAMES);
+  const maxSide = innerWidth < 700 ? 1280 : 1600;
+  const vw = v.videoWidth, vh = v.videoHeight, sc = Math.min(1, maxSide / Math.max(vw, vh));
+  const c = document.createElement("canvas");
+  c.width = Math.round(vw * sc); c.height = Math.round(vh * sc);
+  const cc = c.getContext("2d");
+  for (let i = 0; i < n; i++) {
+    const t = Math.max(0.001, (i / (n - 1)) * (dur - 0.05));
+    await new Promise(res => {
+      const to = setTimeout(done, 1500);
+      function done() { clearTimeout(to); v.removeEventListener("seeked", done); res(); }
+      v.addEventListener("seeked", done);
+      v.currentTime = t;
+    });
+    await sleep(20);
+    cc.drawImage(v, 0, 0, c.width, c.height);
+    await pushCanvas(c);
+    progress((i + 1) / n, "Preparing frames " + (i + 1) + " of " + n);
+  }
+  v.remove();
+}
+
+async function fromPath() {
+  const n = CONFIG.FRAME_COUNT;
+  if (!n) throw new Error("Set FRAME_COUNT in CONFIG.");
+  let loaded = 0;
+  await Promise.all(Array.from({ length: n }, (_, i) => new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => { loaded++; progress(loaded / n, "Loading frames " + loaded + " of " + n); res(); };
+    img.onerror = () => rej(new Error("Frame not found: " + CONFIG.FRAMES_PATH.replace("{n}", pad4(i + 1))));
+    img.src = CONFIG.FRAMES_PATH.replace("{n}", pad4(i + 1));
+    frames[i] = img;
+  })));
+}
+const pad4 = n => String(n).padStart(4, "0");
+
+/* Demo: a simple procedural walk through glowing rooms, so the page works with no video. */
+async function buildDemo() {
+  const w = 960, h = 540, n = 150;
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d");
+  const names = ["Arrival", "Entrance", "Living hall", "Dining hall", "Master suite", "Garage"];
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1), cam = t * 5.7, cx = w / 2, cy = h * 0.52;
+    const bg = g.createRadialGradient(cx, cy, 4, cx, cy, w * 0.5);
+    bg.addColorStop(0, "#f3dfb0"); bg.addColorStop(0.3, "#8a7448"); bg.addColorStop(1, "#0b1618");
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    for (let z = Math.floor(cam) + 11; z > Math.floor(cam); z--) {
+      const d = z - cam; if (d < 0.07) continue;
+      const ow = w * 0.62 / d, oh = h * 0.62 / d, iw = w * 0.62 / (d + 1), ih = h * 0.62 / (d + 1);
+      g.beginPath();
+      g.rect(cx - ow, cy - oh, ow * 2, oh * 2);
+      g.rect(cx - iw, cy - ih, iw * 2, ih * 2);
+      g.fillStyle = `hsl(${172 + (z % 6) * 16} 30% ${15 + (z % 2) * 5}%)`;
+      g.fill("evenodd");
+      g.lineWidth = 2; g.strokeStyle = "rgba(201,163,95," + clamp(0.9 - d * 0.07, 0.15, 0.8) + ")";
+      g.strokeRect(cx - ow, cy - oh, ow * 2, oh * 2);
+    }
+    g.fillStyle = "rgba(239,231,214,.75)"; g.font = "600 15px system-ui,sans-serif";
+    g.fillText("DEMO FRAME  ·  " + names[Math.min(5, Math.floor(t * 6))].toUpperCase() + "  ·  load your own video to replace", 24, h - 22);
+    await pushCanvas(c);
+    if (i % 5 === 0) progress((i + 1) / n, "Building demo frames");
+    if (i % 10 === 0) await sleep(0);
+  }
+}
+
+/* ---- Gallery thumbnails from the video itself ---- */
+function buildGallery() {
+  const box = $("#rooms"); box.innerHTML = "";
+  CONFIG.STOPS.slice(1).forEach((s, k) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "room";
+    const cv = document.createElement("canvas");
+    cv.width = 640; cv.height = 480;
+    const idx = clamp(Math.round((s.at + 0.04) * (N - 1)), 0, N - 1);
+    cover(cv.getContext("2d"), frames[idx], 640, 480);
+    b.appendChild(cv);
+    b.insertAdjacentHTML("beforeend", `<small>${pad(k + 2)}</small><span></span>`);
+    b.querySelector("span").textContent = s.title;
+    b.addEventListener("click", () => jumpTo(s.at + 0.001));
+    box.appendChild(b);
+  });
+}
+
+/* ---- Start ---- */
+function setBusy(msg) {
+  $("#gateBtns").classList.add("hide");
+  $("#loadBox").classList.remove("hide");
+  $("#status").classList.remove("err");
+  progress(0, msg);
+}
+function fail(e) {
+  frames = [];
+  $("#gateBtns").classList.remove("hide");
+  $("#loadBox").classList.add("hide");
+  $("#status").textContent = e && e.message ? e.message : "Something went wrong. Try again.";
+  $("#status").classList.add("err");
+}
+async function start(kind, payload) {
+  frames = [];
+  setBusy("Getting ready");
+  try {
+    if (kind === "demo") await buildDemo();
+    else if (kind === "path") await fromPath();
+    else await fromVideo(payload);
+    N = frames.length;
+    if (!N) throw new Error("No frames could be created.");
+    sizeCanvas();
+    ready = true; lastIdx = -1;
+    buildGallery();
+    $("#gate").classList.add("off");
+    document.body.classList.remove("locked");
+    scrollTo(0, 0);
+    tgt = cur = 0;
+    capEls[0].classList.add("on"); dotEls[0].classList.add("on");
+    draw(0);
+    onScroll();
+  } catch (e) { fail(e); }
+}
+
+$("#vidFile").addEventListener("change", e => {
+  const f = e.target.files && e.target.files[0];
+  if (f) start("video", URL.createObjectURL(f));
+});
+$("#demoBtn").addEventListener("click", () => start("demo"));
+if (CONFIG.FRAMES_PATH || CONFIG.VIDEO_SRC) {
+  $("#vidFile").previousElementSibling.classList.add("hide");
+  $("#demoBtn").classList.add("hide");
+  $("#enterBtn").classList.remove("hide");
+  $("#gateText").textContent = "Tap Enter. The walkthrough loads in a few seconds, then scroll to walk through the house.";
+  $("#enterBtn").addEventListener("click", () => CONFIG.FRAMES_PATH ? start("path") : start("video", CONFIG.VIDEO_SRC));
+}
+</script>
+
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!0||b===!1)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
